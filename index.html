@@ -33,6 +33,8 @@ header.top .row{display:flex;gap:12px;align-items:center;padding:12px 0;}
 .nav{display:flex;gap:6px;overflow-x:auto;padding:0 0 10px;scrollbar-width:none;}
 .nav a{flex:none;color:#fff;opacity:.85;text-decoration:none;font-size:.85rem;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.25);}
 .nav a.on{opacity:1;background:rgba(255,255,255,.15);}
+.nav a.biztab{opacity:1;background:var(--a);color:var(--p);border-color:var(--a);font-weight:800;}
+.nav a.biztab.on{box-shadow:0 0 0 2px #fff;}
 h1{font-size:1.3rem;margin:18px 0 6px;}
 h2.sec{font-size:1.05rem;margin:22px 0 10px;}
 .hero{background:linear-gradient(135deg,#cf5a10,#8a3409);color:#fff;border-radius:18px;padding:22px;margin:16px 0;}
@@ -167,7 +169,7 @@ REF.ready = (async () => {
   REF.cats = c.data || []; REF.zones = z.data || []; REF.fees = f.data || []; REF.points = p.data || [];
   (o.data || []).forEach(x => { REF.open[x.org_id] = x; });
   const tops = REF.cats.filter(x => !x.parent_id);
-  document.getElementById('nav').innerHTML = tops.map(t => `<a href="#/c/${E(t.slug)}" data-link data-slug="${E(t.slug)}">${E(t.name)}</a>`).join('');
+  document.getElementById('nav').innerHTML = `<a href="#/shops" data-link data-slug="__biz" class="biztab">${BIZ.tab}</a>` + tops.map(t => `<a href="#/c/${E(t.slug)}" data-link data-slug="${E(t.slug)}">${E(t.name)}</a>`).join('');
 })();
 
 // ---------- carts: one per shop ----------
@@ -208,11 +210,12 @@ async function route() {
   document.getElementById('backbar').classList.toggle('on', curPath() !== '/');
   await REF.ready;
   const path = curPath().split('/').filter(Boolean).map(decodeURIComponent);
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', path[0] === 'c' && topSlugOf(path[1]) === a.dataset.slug));
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.slug === '__biz' ? ['shops', 'shop'].includes(path[0]) : path[0] === 'c' && topSlugOf(path[1]) === a.dataset.slug));
   clearTimeout(trackTimer);
   if (!path.length) return home();
   if (path[0] === 'c') return category(path[1]);
   if (path[0] === 'search') return search(curQuery().get('q') || '');
+  if (path[0] === 'shops') return bizList();
   if (path[0] === 'r' || path[0] === 'shop') return shopPage(path[1]);
   if (path[0] === 'p') return product(path[1], path[2]);
   if (path[0] === 'cart') return cartPage();
@@ -288,8 +291,8 @@ function cardHtml(p) {
     <div class="body"><div class="name">${E(p.name)}</div><div class="shop">${E(p.shop_name)}</div>
     <div class="price">${Number(p.price) > 0 ? GH(p.price) : 'Ask for price'}</div>${!p.in_stock ? '<div class="oos">Sold out</div>' : isClosed(p.org_id) ? `<div class="oos">${E(closedText(p.org_id))}</div>` : ''}</div></a>`;
 }
-async function gridPage(title, intro, args) {
-  app.innerHTML = `${intro || ''}<h1>${E(title)}</h1><div class="grid" id="grid"><div class="empty" style="grid-column:1/-1">Loading…</div></div><div class="more" id="more"></div>`;
+async function gridPage(title, intro, args, after) {
+  app.innerHTML = `${intro || ''}<h1>${E(title)}</h1><div class="grid" id="grid"><div class="empty" style="grid-column:1/-1">Loading…</div></div><div class="more" id="more"></div>${after || ''}`;
   let offset = 0;
   const load = async () => {
     try {
@@ -304,24 +307,25 @@ async function gridPage(title, intro, args) {
   };
   load();
 }
+// The Shops tab (Restaurants on nyansatek.food): every listed business, each opening its own page.
+const BIZ = { tab: 'Restaurants', title: 'Restaurants', vertical: 'food', one: 'dish', many: 'dishes', none: 'No restaurants yet.' };
+async function bizList() {
+  document.title = BIZ.title + ' · ' + location.hostname;
+  app.innerHTML = `<h1>${E(BIZ.title)}</h1><div class="cats" id="bizlist"><div class="empty" style="grid-column:1/-1">Loading…</div></div>`;
+  const { data, error } = await sb.rpc('market_businesses', { p_vertical: BIZ.vertical });
+  const el = document.getElementById('bizlist'); if (!el) return;
+  if (error) { el.innerHTML = `<div class="empty" style="grid-column:1/-1">${E(errMsg(error))}</div>`; return; }
+  el.innerHTML = (data || []).length ? data.map(b => `<a class="cat" href="#/shop/${E(b.slug)}" data-link>${E(b.name)}<small>${b.items} ${b.items === 1 ? BIZ.one : BIZ.many}${b.tagline ? ' · ' + E(b.tagline) : ''}${b.is_open === false ? ` · <b>closed now</b>${b.opens_at ? ', opens ' + E(b.opens_at) : ''}` : ''}</small></a>`).join('')
+    : `<div class="empty" style="grid-column:1/-1">${BIZ.none}</div>`;
+}
 function home() {
-  const tops = REF.cats.filter(x => !x.parent_id);
   document.title = 'nyansatek.food · Order from restaurants near you';
   gridPage('Fresh on nyansatek.food', `<div class="hero has-reel"><div class="hero-t"><b>Order from restaurants and eateries near you.</b>
     <p>Dishes from kitchens near you. Pay by MoMo and a rider brings it to your door.</p></div>
-    <video class="hero-reel" id="hero-reel" muted loop playsinline preload="metadata" poster="assets/food-reel.jpg" data-reel="assets/food-reel.mp4" aria-label="A short tour: browse dishes, pay by MoMo and track your order"></video></div>
-    <h2 class="sec">Order by category</h2><div class="cats">${tops.map(t => `<a class="cat" href="#/c/${E(t.slug)}" data-link>${E(t.name)}<small>${REF.cats.filter(s => s.parent_id === t.id).slice(0, 3).map(s => E(s.name)).join(' · ')}</small></a>`).join('')}</div>
-    <div id="rest-row"></div>
+    <video class="hero-reel" id="hero-reel" muted loop playsinline preload="metadata" poster="assets/food-reel.jpg" data-reel="assets/food-reel.mp4" aria-label="A short tour: browse dishes, pay by MoMo and track your order"></video></div>`, {}, `
     <a class="join-band" href="#/partners" data-link><span><b>Own a restaurant, chop bar or eatery?</b>
-      Put your menu in front of hungry customers near you.</span><span class="join-go">List your restaurant →</span></a>`, {});
+      Put your menu in front of hungry customers near you.</span><span class="join-go">List your restaurant →</span></a>`);
   playHeroReel();
-  // Restaurants that are live, each linking to its own page. Loaded after the page so a slow answer never holds the menu back.
-  sb.rpc('food_restaurants').then(({ data }) => {
-    const el = document.getElementById('rest-row');
-    if (!el || !data || !data.length) return;
-    el.innerHTML = `<h2 class="sec">Restaurants</h2><div class="cats">${data.map(r =>
-      `<a class="cat" href="#/r/${E(r.slug)}" data-link>${E(r.name)}<small>${r.dishes} dish${r.dishes === 1 ? '' : 'es'}${r.tagline ? ' · ' + E(r.tagline) : ''}</small></a>`).join('')}</div>`;
-  }, () => {});
 }
 // Hero reels (made with Remotion). People who ask for reduced motion see the still poster only.
 function playHeroReel() {

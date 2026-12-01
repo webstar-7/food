@@ -104,21 +104,14 @@ sub('.join-band{display:flex;align-items:center;justify-content:space-between;ga
     '.join-band{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:22px 0 34px;padding:16px 18px;border-radius:14px;background:#fff4e6;border:1px solid #f6d3a8;color:#5a2206;')
 sub('/* "List your shop" page and the band on the home page */', '/* "List your restaurant" page and the band on the home page */')
 
-# Home: a row of the restaurants that are live, then the "List your restaurant" band in place of Store's shop band.
-a = s.index('<a class="join-band" href="#/partners" data-link><span><b>Own a shop?</b>')
-b = s.index("playHeroReel();\n}", a) + len("playHeroReel();\n}")
-s = s[:a] + """<div id="rest-row"></div>
-    <a class="join-band" href="#/partners" data-link><span><b>Own a restaurant, chop bar or eatery?</b>
-      Put your menu in front of hungry customers near you.</span><span class="join-go">List your restaurant →</span></a>`, {});
-  playHeroReel();
-  // Restaurants that are live, each linking to its own page. Loaded after the page so a slow answer never holds the menu back.
-  sb.rpc('food_restaurants').then(({ data }) => {
-    const el = document.getElementById('rest-row');
-    if (!el || !data || !data.length) return;
-    el.innerHTML = `<h2 class="sec">Restaurants</h2><div class="cats">${data.map(r =>
-      `<a class="cat" href="#/r/${E(r.slug)}" data-link>${E(r.name)}<small>${r.dishes} dish${r.dishes === 1 ? '' : 'es'}${r.tagline ? ' · ' + E(r.tagline) : ''}</small></a>`).join('')}</div>`;
-  }, () => {});
-}""" + s[b:]
+# Home: the "List your restaurant" band in place of Store's shop band (restaurants have their own tab now).
+sub("""<a class="join-band" href="#/partners" data-link><span><b>Own a shop?</b>
+      Put your products in front of customers across town.</span><span class="join-go">List your shop →</span></a>""",
+    """<a class="join-band" href="#/partners" data-link><span><b>Own a restaurant, chop bar or eatery?</b>
+      Put your menu in front of hungry customers near you.</span><span class="join-go">List your restaurant →</span></a>""")
+# The Shops tab is the Restaurants tab here.
+sub("const BIZ = { tab: 'Shops', title: 'Shops', vertical: 'shop', one: 'product', many: 'products', none: 'No shops yet.' };",
+    "const BIZ = { tab: 'Restaurants', title: 'Restaurants', vertical: 'food', one: 'dish', many: 'dishes', none: 'No restaurants yet.' };")
 
 # ---------------------------------------------------------------- colours: Store is navy, Food is orange
 sub(":root{--p:#17264a;--a:#d1a03a;", ":root{--p:#c14d0e;--a:#ffe2b8;")
@@ -149,7 +142,6 @@ for old, new in [
     ('<p>Live stock from every shop. Pay by MoMo and a rider brings it to your door.</p>',
      '<p>Dishes from kitchens near you. Pay by MoMo and a rider brings it to your door.</p>'),
     ('A short tour: browse live stock, pay by MoMo and track your order', 'A short tour: browse dishes, pay by MoMo and track your order'),
-    ('<h2 class="sec">Shop by category</h2>', '<h2 class="sec">Order by category</h2>'),
     ("'All products'", "'All dishes'"),
     ('This shop is not on nyansatek.store.', 'This restaurant is not on nyansatek.food.'),
     ('This product is no longer available.', 'This dish is no longer available.'),
